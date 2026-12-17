@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "com.xiaofang404.mod00001.mixin",
+  "mixins": ["BlockDisplayAccess"],
+  "injectors": {"defaultRequire": 1}
+}
