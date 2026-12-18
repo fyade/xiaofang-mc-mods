@@ -1,0 +1,7 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "mod00003:item/pour_0"
+  },
+  "hand_animation_on_swap": false
+}

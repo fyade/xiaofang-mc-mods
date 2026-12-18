@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "com.xiaofang404.mod00002.mixin",
+  "mixins": ["PortalTransferMixin"],
+  "injectors": {"defaultRequire": 1}
+}

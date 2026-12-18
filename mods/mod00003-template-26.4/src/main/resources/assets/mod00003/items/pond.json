@@ -1,0 +1,7 @@
+{
+  "model": {
+    "model": "mod00003:item/pond",
+    "type": "minecraft:model"
+  },
+  "hand_animation_on_swap": false
+}

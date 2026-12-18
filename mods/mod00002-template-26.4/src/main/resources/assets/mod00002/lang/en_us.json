@@ -1,0 +1,13 @@
+{
+  "itemGroup.mod00002": "Example Mod Tab",
+  "block.mod00002.example_block": "Example Block",
+  "item.mod00002.example_item": "Example Item",
+
+  "mod00002.configuration.title": "Mod00002 Configs",
+  "mod00002.configuration.section.mod00002.common.toml": "Mod00002 Configs",
+  "mod00002.configuration.section.mod00002.common.toml.title": "Mod00002 Configs",
+  "mod00002.configuration.items": "Item List",
+  "mod00002.configuration.logDirtBlock": "Log Dirt Block",
+  "mod00002.configuration.magicNumberIntroduction": "Magic Number Text",
+  "mod00002.configuration.magicNumber": "Magic Number"
+}

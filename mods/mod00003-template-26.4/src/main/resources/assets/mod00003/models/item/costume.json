@@ -1,0 +1,167 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "spruce_planks": "minecraft:block/spruce_planks",
+    "iron_block": "minecraft:block/iron_block",
+    "light_gray_concrete": "minecraft:block/light_gray_concrete",
+    "white_concrete": "minecraft:block/white_concrete",
+    "yellow_concrete": "minecraft:block/yellow_concrete",
+    "particle": "minecraft:block/iron_block",
+    "gray_concrete": "minecraft:block/gray_concrete",
+    "polished_deepslate": "minecraft:block/polished_deepslate",
+    "light_blue_concrete": "minecraft:block/light_blue_concrete"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        148,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.62,
+        0.62,
+        0.62
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        6,
+        149,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.51,
+        0.51,
+        0.51
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        1.05,
+        1.05,
+        1.05
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        6,
+        149,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.51,
+        0.51,
+        0.51
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -24.2,
+        0
+      ],
+      "scale": [
+        2.33,
+        2.33,
+        2.33
+      ]
+    }
+  }
+,"elements":[
+{"from":[2,0,2],"to":[14,1,14],"faces":{"north":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"up":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"east":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"west":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"south":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"down":{"uv":[2,2,14,14],"texture":"#polished_deepslate"}}},
+{"from":[2,1,2],"to":[14,6,14],"faces":{"north":{"uv":[2,2,14,14],"texture":"#iron_block"},"up":{"uv":[2,2,14,14],"texture":"#iron_block"},"east":{"uv":[2,2,14,14],"texture":"#iron_block"},"west":{"uv":[2,2,14,14],"texture":"#iron_block"},"south":{"uv":[2,2,14,14],"texture":"#iron_block"},"down":{"uv":[2,2,14,14],"texture":"#iron_block"}}},
+{"from":[1,6,1],"to":[15,14,15],"faces":{"north":{"uv":[2,2,14,14],"texture":"#iron_block"},"up":{"uv":[2,2,14,14],"texture":"#iron_block"},"east":{"uv":[2,2,14,14],"texture":"#iron_block"},"west":{"uv":[2,2,14,14],"texture":"#iron_block"},"south":{"uv":[2,2,14,14],"texture":"#iron_block"},"down":{"uv":[2,2,14,14],"texture":"#iron_block"}}},
+{"from":[0,14,0],"to":[16,15.5,16],"faces":{"north":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"up":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"east":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"west":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"south":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"down":{"uv":[2,2,14,14],"texture":"#gray_concrete"}}},
+{"from":[1,15.5,1],"to":[15,15.75,15],"faces":{"north":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"up":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"east":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"west":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"south":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"down":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"}}},
+{"from":[2,7,0.95],"to":[3.5,13,1],"faces":{"north":{"uv":[2,2,14,14],"texture":"#white_concrete"},"up":{"uv":[2,2,14,14],"texture":"#white_concrete"},"east":{"uv":[2,2,14,14],"texture":"#white_concrete"},"west":{"uv":[2,2,14,14],"texture":"#white_concrete"},"south":{"uv":[2,2,14,14],"texture":"#white_concrete"},"down":{"uv":[2,2,14,14],"texture":"#white_concrete"}}},
+{"from":[12,6,0.94],"to":[14,14,1],"faces":{"north":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"},"up":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"},"east":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"},"west":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"},"south":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"},"down":{"uv":[2,2,14,14],"texture":"#light_gray_concrete"}}},
+{"from":[0,8,-1],"to":[1,10,10],"faces":{"north":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"up":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"east":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"west":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"south":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"down":{"uv":[2,2,14,14],"texture":"#gray_concrete"}}},
+{"from":[-0.2,9,7],"to":[1.2,11,9],"faces":{"north":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"up":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"east":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"west":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"south":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"down":{"uv":[2,2,14,14],"texture":"#yellow_concrete"}}},
+{"from":[15,8,-1],"to":[16,10,10],"faces":{"north":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"up":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"east":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"west":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"south":{"uv":[2,2,14,14],"texture":"#gray_concrete"},"down":{"uv":[2,2,14,14],"texture":"#gray_concrete"}}},
+{"from":[14.8,9,7],"to":[16.2,11,9],"faces":{"north":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"up":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"east":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"west":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"south":{"uv":[2,2,14,14],"texture":"#yellow_concrete"},"down":{"uv":[2,2,14,14],"texture":"#yellow_concrete"}}},
+{"from":[0.5,7,-1],"to":[15.5,8,0],"faces":{"north":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"up":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"east":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"west":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"south":{"uv":[2,2,14,14],"texture":"#polished_deepslate"},"down":{"uv":[2,2,14,14],"texture":"#polished_deepslate"}}},
+{"from":[5,6.6,-1.3],"to":[11,8.4,0.3],"faces":{"north":{"uv":[2,2,14,14],"texture":"#spruce_planks"},"up":{"uv":[2,2,14,14],"texture":"#spruce_planks"},"east":{"uv":[2,2,14,14],"texture":"#spruce_planks"},"west":{"uv":[2,2,14,14],"texture":"#spruce_planks"},"south":{"uv":[2,2,14,14],"texture":"#spruce_planks"},"down":{"uv":[2,2,14,14],"texture":"#spruce_planks"}}},
+{"from":[7,4,1.94],"to":[9,5.5,2],"faces":{"north":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"up":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"east":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"west":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"south":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"down":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"}}},
+{"from":[7.5,5.5,1.94],"to":[8.5,6,2],"faces":{"north":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"up":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"east":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"west":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"south":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"},"down":{"uv":[2,2,14,14],"texture":"#light_blue_concrete"}}}]}

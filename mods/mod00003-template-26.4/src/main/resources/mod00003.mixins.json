@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.xiaofang404.mod00003.mixin",
+  "mixins": [
+    "BucketUseMixin",
+    "BucketEntityMixin",
+    "CauldronMixin",
+    "BucketTickMixin",
+    "RelayPlayerMixin",
+    "SeatMarker",
+    "RelayChargeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "BucketAnimationMixin",
+    "CostumeLayerMixin",
+    "RelayAvatarMixin",
+    "RelayArmsMixin",
+    "RelayHudMixin"
+  ]
+}
