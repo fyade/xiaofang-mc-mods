@@ -9,7 +9,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.lwjgl.glfw.GLFW;
 
 /** Client only. All actions still go through the server's command validation. */
 @EventBusSubscriber(modid=Mod00002.MODID,value=Dist.CLIENT)
@@ -24,11 +23,14 @@ public final class DiceScreen extends Screen {
     @SubscribeEvent
     public static void tickClient(ClientTickEvent.Post event) {
         Minecraft mc=Minecraft.getInstance();
-        boolean down=InputConstants.isKeyDown(mc.getWindow(),GLFW.GLFW_KEY_G);
-        if (down && !pressed && mc.screen==null && mc.player!=null && mc.player.isAlive()
-                && !mc.player.isSpectator() && mc.getConnection()!=null
-                && mc.getConnection().getCommands().getRoot().getChild("dice")!=null) {
-            mc.setScreen(new DiceScreen());
+        boolean down=InputConstants.isKeyDown(InputConstants.KEY_G);
+        if (down && !pressed && mc.gui.screen()==null && mc.player!=null && mc.player.isAlive()
+                && !mc.player.isSpectator() && mc.getConnection()!=null) {
+            var connection=mc.getConnection();
+            var result=connection.commandSuggestions().parse("dice",connection.getSuggestionsProvider());
+            if (result.parseResults().getContext().getRootNode().getChild("dice")!=null) {
+                mc.gui.setScreen(new DiceScreen());
+            }
         }
         pressed=down;
     }

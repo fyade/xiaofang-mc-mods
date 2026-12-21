@@ -1,7 +1,6 @@
 package com.xiaofang404.mod00002.dice;
 
 import com.google.gson.Gson;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.xiaofang404.mod00002.Mod00002;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -20,6 +19,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import java.io.IOException;
 import java.nio.file.*;
@@ -30,17 +30,17 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.HolderSet;
 import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.core.particles.ParticleTypes;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
 import static net.minecraft.commands.Commands.*;
-import static com.mojang.brigadier.arguments.IntegerArgumentType.*;
+import static net.minecraft.commands.arguments.IntegerArgument.getInteger;
+import static net.minecraft.commands.arguments.IntegerArgument.integer;
 import static com.xiaofang404.mod00002.dice.DiceGame.*;
 
 @EventBusSubscriber(modid = Mod00002.MODID)
@@ -48,6 +48,7 @@ public final class DiceServer {
     private static final Gson JSON = new Gson();
     private static final Random RANDOM = new Random();
     private static DiceServer active;
+    private static int startRetryTicks;
     private final MinecraftServer server;
     private final DiceGame game;
     private Chunk current;
@@ -84,7 +85,8 @@ public final class DiceServer {
     private Progress progress;
     private record World(Chunk current, Save state, Set<Chunk> checked, List<Long> platform, Progress progress) {}
     private Integer height;
-    private int spin;
+    private ThrowSession throwing;
+    private final ChallengeHud hud = new ChallengeHud();
     private int dodgeRetry;
     private boolean syncing;
     private int portalTicks;
@@ -133,6 +135,7 @@ public final class DiceServer {
     @SubscribeEvent
     public static void load(ServerStartedEvent event) {
         active = null;
+        startRetryTicks = 0;
         MinecraftServer server = event.getServer();
         if (Files.notExists(file(server))) return;
         try {
@@ -161,7 +164,10 @@ public final class DiceServer {
 
     @SubscribeEvent
     public static void stop(ServerStoppingEvent event) {
-        if (active != null) active.save();
+        if (active != null) {
+            active.closeThrow();
+            active.save();
+        }
         active = null;
     }
 
@@ -180,38 +186,67 @@ public final class DiceServer {
         return 0;
     }
 
+    private static int startChallenge(MinecraftServer server, ServerPlayer player, boolean retry) {
+        if (active != null || player.isSpectator() || !player.isAlive() || player.level()!=server.overworld())
+            return error(player,"只能在主世界首次开启挑战");
+        var challenge = new DiceServer(server,new World(chunk(player.blockPosition()),null,Set.of(),List.of(),null));
+        challenge.progress.homeY = player.blockPosition().getY();
+        if (!challenge.initializeTeam()) {
+            if (!retry) error(player,"当前区块无法安置全队，请移动到安全位置");
+            startRetryTicks=100;
+            return 0;
+        }
+        active = challenge;
+        if (!challenge.save()) {
+            active = null;
+            // Avoid repeatedly relocating players if the save directory is unwritable.
+            startRetryTicks=-1;
+            return 0;
+        }
+        challenge.team().forEach(DieItem::issue);
+        challenge.say("单区块挑战已开启，手持骰子右键投掷，按 G 打开面板");
+        return 1;
+    }
+
+    private static void autoStart(MinecraftServer server) {
+        if (!server.isSingleplayer() || startRetryTicks<0) return;
+        if (startRetryTicks>1) {
+            startRetryTicks--;
+            return;
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!server.isSingleplayerOwner(player.nameAndId()) || player.isSpectator()
+                    || !player.isAlive() || player.level()!=server.overworld()) continue;
+            startChallenge(server,player,startRetryTicks>0);
+            return;
+        }
+    }
+
     @SubscribeEvent
     public static void commands(RegisterCommandsEvent event) {
         var root = literal("dice").executes(c -> {
             c.getSource().sendSuccess(() -> Component.literal(
-                    "/dice start 开局 | roll 投掷或接手 | bet 豪赌 | move <向东> <向南>（西北用负数）| cancel 取消出发"),false);
+                    "单人世界自动开局 | roll 投掷或接手 | bet 豪赌 | move <向东> <向南>（西北用负数）| cancel 取消出发"),false);
             return 1;
         });
-        root.then(literal("start").requires(s -> s.getEntity() == null || (s.getServer().isSingleplayer()
-                && s.getEntity() instanceof ServerPlayer p && s.getServer().isSingleplayerOwner(p.nameAndId())))
+        root.then(literal("start")
                 .executes(c -> {
                     var server = c.getSource().getServer();
-                    var player = c.getSource().getEntity() instanceof ServerPlayer p ? p :
+                    var entity = c.getSource().getEntity();
+                    // The client command tree cannot represent a server-side ownership check.
+                    if (entity != null && !(server.isSingleplayer() && entity instanceof ServerPlayer owner
+                            && server.isSingleplayerOwner(owner.nameAndId()))) {
+                        c.getSource().sendFailure(Component.literal("只有单人世界房主或服务器控制台可以开启挑战"));
+                        return 0;
+                    }
+                    var player = entity instanceof ServerPlayer p ? p :
                             server.getPlayerList().getPlayers().stream().filter(p -> !p.isSpectator()
                                     && p.level()==server.overworld()).findFirst().orElse(null);
                     if (player == null) {
                         c.getSource().sendFailure(Component.literal("请先让一名玩家进入主世界"));
                         return 0;
                     }
-                    if (active != null || player.isSpectator() || player.level()!=server.overworld())
-                        return error(player,"只能在主世界首次开启挑战");
-                    active = new DiceServer(server,new World(chunk(player.blockPosition()),null,Set.of(),List.of(),null));
-                    active.progress.homeY=player.blockPosition().getY();
-                    if (!active.initializeTeam()) {
-                        active=null;
-                        return error(player,"当前区块无法安置全队，请在安全位置开启挑战");
-                    }
-                    if (!active.save()) {
-                        active=null;
-                        return 0;
-                    }
-                    active.say("单区块挑战已开启，按 G 打开骰子面板，或输入 /dice roll 投掷");
-                    return 1;
+                    return startChallenge(server,player,false);
                 }));
         for (String verb : List.of("roll","bet","cancel","rescue","menu","fine","here","surface","abandon",
                 "dodge","land","food","defend","skip","stats","arbitrate","return","north","south","west","east","go","reset","turn")) {
@@ -221,7 +256,7 @@ public final class DiceServer {
                 .then(argument("south",integer(-96,96)).executes(c->run(c.getSource().getPlayerOrException(),
                         "preview",getInteger(c,"east"),getInteger(c,"south"))))));
         root.then(literal("move").then(argument("east",integer(-96,96))
-                .then(argument("south",IntegerArgumentType.integer(-96,96))
+                .then(argument("south",integer(-96,96))
                 .executes(c -> run(c.getSource().getPlayerOrException(),"move",
                         getInteger(c,"east"),getInteger(c,"south"))))));
         root.then(literal("height").then(argument("y",integer(-64,319)).executes(c->
@@ -236,7 +271,56 @@ public final class DiceServer {
         return active.command(p,verb,dx,dz);
     }
 
+    static void useDie(ServerPlayer player) {
+        run(player,"roll",0,0);
+    }
+
+    private void closeThrow() {
+        if (throwing != null) throwing.close();
+        throwing = null;
+    }
+
+    private void tickThrow(List<ServerPlayer> players) {
+        if (throwing == null) return;
+        ServerPlayer p = throwing.player;
+        if (throwing.finished()) {
+            closeThrow();
+            return;
+        }
+        if (throwing.failed() || !players.contains(p) || !p.isAlive() || p.level()!=level()
+                || !current.equals(throwing.chunk) || !game.rules().equals(throwing.rules)) {
+            if (!throwing.displayed()) {
+                owner=null;
+                say("投掷中断，未消耗次数，请重新投掷");
+            }
+            closeThrow();
+            return;
+        }
+        if (!throwing.advance()) return;
+        Roll roll = game.settleRoll(throwing.points());
+        idle = 0;
+        for (var member : players) ChallengeHud.title(member,throwing.result());
+        announceRoll(p,roll);
+    }
+
+    private void announceRoll(ServerPlayer p, Roll r) {
+        if (current.dimension().equals(NETHER) && height==null) height=p.blockPosition().getY();
+        if (progress.counted!=r.id()) {
+            progress.counted=r.id();
+            stats(p)[0]++;
+            stats(p)[1]+=r.original();
+            var rules=game.rules();
+            int[] row=progress.byStage.computeIfAbsent(p.getUUID()+"/"+game.scene()+" "+game.stage(),k->new int[4]);
+            row[0]++;
+            row[1]+=r.original();
+            if (r.original()==rules.min()) row[2]++;
+            if (r.original()==rules.max()) row[3]++;
+        }
+        save();
+    }
+
     private int command(ServerPlayer p, String verb, int dx, int dz) {
+        if (throwing!=null && !throwing.displayed()) return error(p,"骰子还在滚动");
         if (portalDestination!=null) {
             if (!verb.equals("cancel")) return error(p,"全队正在准备过门");
             interrupt();
@@ -302,12 +386,18 @@ public final class DiceServer {
                 height=p.blockPosition().getY();
             }
             save();
-            return menu(p);
+            p.sendSystemMessage(Component.literal(game.fineTicks()>=0?"已开启精细移动":"已关闭精细移动"));
+            return 1;
         }
-        if (verb.equals("turn")) {progress.reverse=!progress.reverse;return menu(p);}
+        if (verb.equals("turn")) {
+            progress.reverse=!progress.reverse;
+            p.sendSystemMessage(Component.literal(progress.reverse?"先南北，后东西":"先东西，后南北"));
+            return 1;
+        }
         if (verb.equals("here") || verb.equals("surface") || verb.equals("height")) {
             height=verb.equals("surface")?null:Integer.valueOf(verb.equals("height")?dx:p.blockPosition().getY());
-            return menu(p);
+            p.sendSystemMessage(Component.literal("目标高度 "+(height==null?"地表":height)));
+            return 1;
         }
         if (verb.equals("abandon") && r!=null) {
             game.abandon(r.id());
@@ -337,25 +427,14 @@ public final class DiceServer {
         }
         if (verb.equals("roll")) {
             if (r == null && game.pool().charges()==0) return error(p,"等待次数恢复");
+            boolean takingOver = owner == null;
             owner = p.getUUID();
             idle = 0;
-            r = game.roll(RANDOM);
-            if (current.dimension().equals(NETHER) && height==null) height=p.blockPosition().getY();
-            if (progress.counted!=r.id()) {
-                progress.counted=r.id();
-                stats(p)[0]++;
-                stats(p)[1]+=r.original();
-                var rules=game.rules();
-                int[] row=progress.byStage.computeIfAbsent(p.getUUID()+"/"+game.scene()+" "+game.stage(),k->new int[4]);
-                row[0]++;
-                row[1]+=r.original();
-                if (r.original()==rules.min()) row[2]++;
-                if (r.original()==rules.max()) row[3]++;
-                spin=18;
+            if (r == null) throwing = new ThrowSession(p,current,game.rules());
+            else {
+                String status = takingOver ? "已接手 " : "本轮还有 ";
+                p.sendSystemMessage(Component.literal(status+r.points()+" 点，按 G 选方向并确认出发，移动后再投。"));
             }
-            say(p.getName().getString()+" 当前 "+r.points()+" 点"+(game.canBet()?"，可用 /dice bet 豪赌":""));
-            menu(p);
-            save();
             return 1;
         }
         if (r == null || owner == null) return error(p,"请先 /dice roll 投掷或接手");
@@ -369,7 +448,8 @@ public final class DiceServer {
             if (progress.rescueFound!=null && current.distance(progress.rescueFound)>result.points())
                 progress.rescueFound=null;
             stats(p)[result.bet()==Bet.WON?2:3]++;
-            spin=36;
+            for (var member : team()) ChallengeHud.title(member,
+                    (result.bet()==Bet.WON?"§6豪赌成功 ":"§c豪赌失败 ")+result.points()+" 点");
             say("豪赌"+(result.bet()==Bet.WON?"成功":"失败")+"！"+r.original()+" → "+result.points());
             save();
             return 1;
@@ -748,16 +828,18 @@ public final class DiceServer {
     }
 
     private void give(ServerPlayer player, ItemStack stack) {
-        if (!player.addItem(stack)) player.drop(stack,false);
+        if (!player.addItem(stack)) player.drop(stack,false,net.minecraft.util.Prediction.SERVER_ONLY);
     }
 
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
+        if (active == null) autoStart(event.getServer());
         if (active != null && active.server == event.getServer()) active.update();
     }
 
     private void update() {
         var players = team();
+        hud.prune(players);
         if (players.isEmpty()) { interrupt(); return; }
         if (portalDestination!=null) {
             if (!ids(players).equals(portalTeam) || players.stream().anyMatch(t->!t.isAlive())) {
@@ -791,28 +873,30 @@ public final class DiceServer {
             say(game.eventCharge()?"挑战成功，恢复一次投掷":"挑战成功，投掷次数已满");
             save();
         }
-        if (spin>0) spin--;
         protection.replaceAll((id,t)->t-1);
         protection.values().removeIf(t->t<=0);
         if (owner != null && (++idle >= 600 || players.stream().noneMatch(p -> p.getUUID().equals(owner) && p.isAlive()))) {
             interrupt();
-            say("输入 /dice roll 接手原点数");
+            if (game.pool().pending()!=null) say("手持骰子右键接手本轮点数");
         }
         if (searching && !hadLoad && loading==null) search(players);
         if (players.isEmpty()) return;
         game.tick();
+        tickThrow(players);
         clock++;
         if (target != null && (!ids(players).equals(passengers) || --countdown<=0)) depart(players);
         if (!settleArrivals(players)) return;
         for (ServerPlayer p : players) {
             if (!p.isAlive()) continue;
             confine(p);
-            if (clock%10==0 && p==players.getFirst()) border(p);
-            if (clock%10!=0 && spin==0) continue;
+            updateHud(p);
+            if (clock%10!=0) continue;
             if (clock%20==0) {
                 var biome=level().getBiome(p.blockPosition()).unwrapKey();
                 biome.ifPresent(k->award(p,Action.BIOME,k.toString()));
             }
+            // Finish the throw under the rules it started with before applying gear upgrades.
+            if (throwing!=null && !throwing.displayed()) continue;
             for (int i=0;i<p.getInventory().getContainerSize();i++) {
                 ItemStack stack = p.getInventory().getItem(i);
                 if (stack.isEmpty()) continue;
@@ -822,21 +906,6 @@ public final class DiceServer {
                 if (stack.is(Items.DIAMOND)) game.milestone(Stage.DIAMOND);
                 if (stack.is(Items.ENDER_EYE)) game.milestone(Stage.EYE);
             }
-            Pool pool = game.pool();
-            int seconds = (game.rules().ticks()-pool.elapsed()-pool.discount()+19)/20;
-            String hud = "骰子 "+pool.charges()+"/"+game.rules().capacity()
-                    +(pool.charges()<game.rules().capacity()?"  "+seconds+"秒":"")
-                    +(pool.pending()!=null?"  "+pool.pending().points()+"点":"")
-                    +(target!=null?"  出发 "+((countdown+19)/20):"");
-            if (game.fineTicks()>=0) hud="精细移动 "+((319-game.fineTicks())/20)+"秒";
-            if (progress.challenge>0) hud+="  生存 "+((progress.challenge+19)/20)+"秒";
-            if (game.scene()==Scene.ISLAND && !game.defeated()) hud+="  闪避 "+((game.dodgeTicks()+19)/20)+"秒";
-            if (spin>0) hud="§6✦ "+(1+(spin/2)%game.rules().max())+" ✦";
-            else if (target==null && game.fineTicks()<0) hud+="  §7[G] 面板";
-            if (portalDestination!=null) hud="全队过门 "+((portalTicks+19)/20)+" 秒  /dice cancel";
-            if (owner!=null && server.getPlayerList().getPlayer(owner)!=null)
-                hud+="  "+server.getPlayerList().getPlayer(owner).getName().getString();
-            p.sendSystemMessage(Component.literal(hud),true);
         }
         if (clock%600==0) save();
     }
@@ -917,7 +986,7 @@ public final class DiceServer {
     }
 
     @SubscribeEvent
-    public static void mine(BlockEvent.BreakEvent e) {
+    public static void mine(BreakBlockEvent e) {
         if (outside(e.getPlayer(),e.getPos())) { e.setCanceled(true); return; }
         if (active==null || !(e.getPlayer() instanceof ServerPlayer p) || p.isSpectator()) return;
         var a=active;
@@ -987,6 +1056,7 @@ public final class DiceServer {
     }
 
     private void interrupt() {
+        closeThrow();
         cancelLoad();
         portalTransition=null;
         portalDestination=null;
@@ -1048,7 +1118,7 @@ public final class DiceServer {
         if (game.scene()!=Scene.NORMAL) return false;
         var key=level().dimension()==Level.NETHER?BuiltinStructures.FORTRESS:BuiltinStructures.STRONGHOLD;
         Structure s=level().registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(key);
-        return s!=null && level().structureManager().getStructureAt(pos,s).isValid();
+        return s!=null && level().structureManager().getStructureAt(pos,s)!=null;
     }
     private void hint() {
         var holder=level().registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.FORTRESS);
@@ -1059,14 +1129,21 @@ public final class DiceServer {
         say("下界要塞在"+(delta.getX()<0?"西":"东")+(delta.getZ()<0?"北":"南")+"方向，约 "
                 +Math.round(Math.hypot(delta.getX(),delta.getZ())/16)+" 区块");
     }
-    private void border(ServerPlayer p) {
-        for (int i=0;i<=16;i++) {
-            double x=current.x()*16,z=current.z()*16,y=p.getY()+0.4;
-            for (int j : new int[]{0,16}) {
-                level().sendParticles(ParticleTypes.END_ROD,x+i,y,z+j,1,0,0,0,0);
-                level().sendParticles(ParticleTypes.END_ROD,x+j,y,z+i,1,0,0,0,0);
-            }
-        }
+    private void updateHud(ServerPlayer p) {
+        var view = hud.begin(p,current);
+        if (portalDestination!=null) view.timer("全队过门",portalTicks,60);
+        if (target!=null) view.timer("全队出发",countdown,60);
+        view.timer("生存挑战",progress.challenge,600);
+        view.timer("保护",protection.getOrDefault(p.getUUID(),0),100);
+        view.timer("闪避复查",dodgeRetry,59);
+        if (loading!=null) view.timer("落点检测超时",200-waitTicks,200);
+        if (game.scene()==Scene.ISLAND && !game.defeated()) view.timer("闪避",game.dodgeTicks(),900);
+        var operator = owner==null ? null : server.getPlayerList().getPlayer(owner);
+        if (operator!=null && (throwing==null || throwing.displayed()))
+            view.timer(operator.getName().getString()+" 操作权",600-idle,600);
+        view.status(game,clock,throwing!=null && !throwing.displayed(),
+                target!=null || portalDestination!=null,operator==null);
+        view.finish();
     }
     private int menu(ServerPlayer p) {
         int[] v=cursor.computeIfAbsent(p.getUUID(),k->new int[2]);
@@ -1273,7 +1350,7 @@ public final class DiceServer {
             return false;
         if (!gateway && !a.touchesPortal(player)) return false;
         player.setPortalCooldown();
-        if (a.portalDestination!=null) return true;
+        if (a.portalDestination!=null || a.throwing!=null && !a.throwing.displayed()) return true;
         if (a.game.pool().pending()!=null || a.target!=null || a.searching || a.scanning || a.loading!=null) {
             error(player,"请先完成当前移动，或明确放弃投掷后再过门");
             return true;
@@ -1310,10 +1387,11 @@ public final class DiceServer {
 
     @SubscribeEvent
     public static void changed(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (active==null || active.syncing || !(e.getEntity() instanceof ServerPlayer p) || p.isSpectator()) return;
+        if (active==null || !(e.getEntity() instanceof ServerPlayer p) || p.isSpectator()) return;
+        active.hud.invalidateBorder(p);
+        if (active.syncing) return;
         if (p.level()!=active.level()) active.interrupt();
         // settleArrivals restores an unexpected individual transfer on the next tick.
-    }
     }
     @SubscribeEvent
     public static void death(LivingDeathEvent e) {
@@ -1336,13 +1414,16 @@ public final class DiceServer {
             a.titles();
             a.save();
         } else if (e.getEntity() instanceof Enemy && e.getSource().getEntity() instanceof ServerPlayer p && !p.isSpectator()) {
-            a.award(p,e.getEntity() instanceof EnderMan?Action.ENDERMAN:Action.HOSTILE,"");
+            a.award(p,e.getEntity() instanceof Enderman?Action.ENDERMAN:Action.HOSTILE,"");
         }
     }
     @SubscribeEvent
     public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (active!=null && e.getEntity() instanceof ServerPlayer p && !p.isSpectator())
+        if (active!=null && e.getEntity() instanceof ServerPlayer p && !p.isSpectator()) {
+            active.hud.remove(p);
+            DieItem.issue(p);
             active.respawning.add(p.getUUID());
+        }
     }
     @SubscribeEvent
     public static void damage(LivingIncomingDamageEvent e) {
@@ -1371,7 +1452,7 @@ public final class DiceServer {
     @SubscribeEvent
     public static void pickup(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre event) {
         if (outside(event.getPlayer(),event.getItemEntity().blockPosition()))
-            event.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
+            event.setCanPickup(net.minecraft.util.TriState.FALSE);
     }
     @SubscribeEvent
     public static void pearl(net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderPearl event) {
@@ -1386,12 +1467,13 @@ public final class DiceServer {
     @SubscribeEvent
     public static void join(PlayerEvent.PlayerLoggedInEvent e) {
         if (active!=null && e.getEntity() instanceof ServerPlayer p && !p.isSpectator()) {
+            DieItem.issue(p);
             if (active.target!=null || active.portalDestination!=null || active.loading!=null) active.interrupt();
-            active.menu(p);
         }
     }
     @SubscribeEvent
     public static void leave(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (active!=null && e.getEntity() instanceof ServerPlayer p) active.hud.remove(p);
         if (active==null || e.getEntity().isSpectator()) return;
         if (Objects.equals(active.owner,e.getEntity().getUUID()) || active.target!=null || active.portalDestination!=null)
             active.interrupt();

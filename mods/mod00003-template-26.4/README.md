@@ -1,25 +1,73 @@
+# 离谱水桶（Ridiculous Buckets）
 
-Installation information
-=======
+适用于 Minecraft 26.4 · NeoForge · `mod00003`
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
+用原版铁桶就能玩。想搬牛、搬池塘或接住队友，用**空桶**。想吸取掉落物、喷水或浇地，用**水桶**。这些操作直接在手上完成，无需合成台。
 
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
+## 第一次玩，先试试桶装牛
 
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
+1. 从一组空桶里拆出 **1 个空桶**放在主手，副手留空。
+2. 找一头没拴绳、没被骑乘的牛，对准它按住潜行键（默认左 Shift）再点右键。成功后，手里的桶会变成「桶装牛」。
+3. 走到一片空地，松开潜行，对准地面右键，牛就会从桶里出来。猪和鸡也可以这样搬。
 
-Mapping Names:
-============
-By default, the MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
+下文的「潜行右键」都指按住潜行键再点右键。忘了怎么搭配时，主手拿空桶、副手留空，对着够不到方块和水源的天空潜行右键，就能看到游戏内提示。
 
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+## 空桶还能怎么玩
+
+主手只拿 **1 个普通空桶**，按表格放好副手物品。戴桶前先清空头部装备栏。
+
+| 副手 | 潜行右键的目标 | 效果与退出方式 |
+| --- | --- | --- |
+| 皮革 | 空气 | 把桶戴在头上，在水下持续补满氧气。取下头部的桶即可退出 |
+| 羽毛 | 空气 | 把自己装进桶里，在地面走动时自动弹跳。按住潜行停跳，取下头部的桶退出 |
+| 干海绵 | 小池塘的静水 | 收走相连的水源和鱼。松开潜行，对准新池底右键放回 |
+| 黏液球 | 空气 | 允许其他玩家把你装进桶里。重复操作关闭邀请 |
+
+### 连鱼带水搬池塘
+
+第一次建议先挖两个 **3×3、深 1 格**的坑，把第一个填满静水，第二个留空。
+
+1. 主手拿一个空桶，副手拿干海绵，对准第一个池塘正中间的水源潜行右键。成功时屏幕会显示收起的水量和鱼数。
+2. 到第二个坑，**松开潜行**，对准正中间池底方块的上表面右键。水会按照原来的形状放回。
+3. 搬不规则的池塘时，记住取水时点的是哪一列。放回时，这一列会对准你点击的位置，最底层的水从池底上方开始铺。桶只搬水和鱼，池壁和池底要自己准备。
+
+**收不起来？** 检查池塘有没有连到河海、有没有流水。最多收 512 格水、32 条鱼。以点击处为准，东西、南北各不能超过 24 格，上下不能超过 16 格。支持鳕鱼、鲑鱼、河豚和热带鱼，先解开拴绳。
+
+**放不下？** 检查所有要放水的位置是否都是空气，有没有方块挡住鱼，以及你是否有建造权限。下界不能放回池塘。
+
+## 水桶改装
+
+### 一桶装四份水
+
+主手拿普通水桶，副手留空。对准水源潜行右键，每次多收 1 份，最多再收 3 份。松开潜行，对准方块右键，每次成功放出 1 份水。生存模式下，四份水全部倒完才变回空桶。
+
+### 吸、喷、弹射
+
+主手拿水桶，副手放竹子或普通活塞，对空气潜行右键安装。想装两个零件就分两次安装，顺序不限。**装好后先腾空副手**，再按下表操作。
+
+| 已装零件 | 操作 | 效果 |
+| --- | --- | --- |
+| 仅竹子 | 对准目标右键 | 把前方最远 16 格内的生物和掉落物吸向自己 |
+| 仅活塞 | 朝前右键 | 喷开前方最远 16 格内的生物和掉落物，自己也会被反冲推向后方 |
+| 竹子和活塞 | 普通右键 | 向四周喷水，推开周围 6 格内的生物和掉落物 |
+| 竹子和活塞 | 瞄准 16 格内的方块或流体源，潜行右键 | 把自己拉向瞄准的位置。对着天空没有效果 |
+
+以上吸力和推力对其他玩家无效，也无法穿墙。喷水不会消耗桶里的存水。想恢复正常倒水，副手拿**剪刀**潜行右键，一次拆下全部零件。生存模式会返还零件，额外储水也会保留。
+
+### 漏水桶和双头桶
+
+这两种玩法都从**没装零件、没额外储水的普通水桶**开始。
+
+- **漏水桶**：副手拿燧石，潜行右键打孔。把桶拿在任意一只手里，走过耕地就能浇水。每 8 个游戏刻滴一次，共 32 次。站着不动也会漏，漏完变空桶。想提前堵漏就再潜行右键。
+- **双头桶**：副手拿岩浆桶，潜行右键合并。初始水朝上，潜行右键翻面，普通右键倒出朝上的液体。倒之前看清屏幕提示，尤其是「岩浆朝上！」。生存模式下，手里会留下另一种液体的桶，并返还一个空桶。
+
+## 多人传球
+
+两个人就能玩，三个人可以接力。先找一片开阔平地，远离岩浆和悬崖。
+
+1. **被传的玩家**主手拿一个空桶，副手拿黏液球，对空气潜行右键，看到「已允许装桶」即可。
+2. **投手**主手拿一个空桶，靠近并对准这名玩家潜行右键。双方都要先下坐骑。装好后保持手持这个桶。
+3. **投手**朝目标方向按住右键蓄力，松手把队友泼出去。最多蓄力约 5 秒，满蓄力会有反冲，第一次可以轻按试投。
+4. **接手**主手拿一个空桶，等队友飞到附近，面向来人普通右键。看到「接球中」后约有 0.8 秒接球时间，让队友从面前近处飞过。别对着水源点，否则会优先打水。接住后就能继续蓄力传球。
+
+被装桶的玩家可以**连续按下并松开潜行键三次**挣脱，长按只算一次。想停止参与，再用空桶和黏液球对空气潜行右键，看到「已关闭装桶邀请」即可。

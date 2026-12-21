@@ -1,10 +1,8 @@
 package com.xiaofang404.mod00003.mixin;
 
+import com.xiaofang404.mod00003.Mod00003;
 import com.xiaofang404.mod00003.Relay;
 import com.xiaofang404.mod00003.RelayAccess;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -18,18 +16,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Player.class)
 abstract class RelayPlayerMixin implements RelayAccess {
-    @Unique private static final EntityDataAccessor<Integer> MOD00003_POSE =
-            SynchedEntityData.defineId(Player.class, EntityDataSerializers.INT);
     @Unique private final Relay mod00003$state = new Relay();
 
-    @Inject(method = "defineSynchedData", at = @At("TAIL"))
-    private void mod00003$define(SynchedEntityData.Builder builder, CallbackInfo ci) {
-        builder.define(MOD00003_POSE, 0);
+    public Relay mod00003$relay() { return mod00003$state; }
+    public int mod00003$pose() {
+        Integer pose = ((Player)(Object)this).getExistingDataOrNull(Mod00003.RELAY_POSE);
+        return pose == null ? 0 : pose;
     }
 
-    public Relay mod00003$relay() { return mod00003$state; }
-    public int mod00003$pose() { return ((Player)(Object)this).getEntityData().get(MOD00003_POSE); }
-    public void mod00003$pose(int pose) { ((Player)(Object)this).getEntityData().set(MOD00003_POSE, pose); }
+    public void mod00003$pose(int pose) {
+        if (pose != mod00003$pose()) {
+            ((Player)(Object)this).setData(Mod00003.RELAY_POSE, pose);
+        }
+    }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void mod00003$step(CallbackInfo ci) {

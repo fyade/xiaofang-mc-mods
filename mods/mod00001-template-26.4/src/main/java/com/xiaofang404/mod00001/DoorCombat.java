@@ -1,6 +1,8 @@
 package com.xiaofang404.mod00001;
 
 import com.xiaofang404.mod00001.mixin.BlockDisplayAccess;
+import com.xiaofang404.mod00001.mixin.InteractionAccess;
+import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
@@ -46,6 +49,8 @@ final class DoorCombat {
 
     // The offhand is the inventory of record. Displays are disposable projections.
     private final Display.BlockDisplay[] panels = new Display.BlockDisplay[2];
+    private static final WeakHashMap<Interaction, WeakReference<Zombie>> OWNERS = new WeakHashMap<>();
+    private final Interaction[] handles = new Interaction[5];
     private double yaw;
     private int angle;
     private int hold;
@@ -103,7 +108,12 @@ final class DoorCombat {
     private static void tick(EntityTickEvent.Post event) {
         Entity entity = event.getEntity();
         if (!(entity.level() instanceof ServerLevel level)) return;
-        // A saved display loses its transient owner when a chunk reloads.
+        if (entity instanceof Interaction handle && handle.entityTags().contains(PANEL)
+                && !OWNERS.containsKey(handle)) {
+            handle.discard();
+            return;
+        }
+        // Detached helpers and helpers reloaded from disk have no transient owner.
         if (entity instanceof Display.BlockDisplay && entity.entityTags().contains(PANEL)
                 && !LIVE_PANELS.contains(entity)) {
             entity.discard();
@@ -111,12 +121,12 @@ final class DoorCombat {
         }
         if (!(entity instanceof Zombie z) || z.getType() != EntityTypes.ZOMBIE) return;
         if (!z.isAlive()) {
-            clear(z);
+            clear(z, true);
             return;
         }
         DoorBlock door = carried(z);
         if (door == null) {
-            clear(z);
+            clear(z, true);
             if (z.entityTags().contains(CARRIER)) {
                 z.removeTag(CARRIER);
                 z.removeTag(RIGHT);
@@ -153,8 +163,14 @@ final class DoorCombat {
     }
 
     private static void interact(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getTarget() instanceof Zombie z) || event.getHand() != InteractionHand.MAIN_HAND
-                || !(z.level() instanceof ServerLevel) || event.getEntity().isSpectator()) return;
+        if (event.getHand() != InteractionHand.MAIN_HAND || event.getEntity().isSpectator()
+                || !(event.getLevel() instanceof ServerLevel)) return;
+        Entity target = event.getTarget();
+        if (target instanceof Interaction handle) {
+            WeakReference<Zombie> owner = OWNERS.get(handle);
+            target = owner == null ? null : owner.get();
+        }
+        if (!(target instanceof Zombie z) || !z.isAlive()) return;
         DoorCombat combat = ACTIVE.get(z);
         if (combat == null || carried(z) == null) return;
         combat.hold = combat.hold > 0 ? 0 : 35;
@@ -207,13 +223,8 @@ final class DoorCombat {
     private void update(ServerLevel level, Zombie z, DoorBlock door) {
         if (cooldown > 0) cooldown--;
         LivingEntity target = z.getTarget();
+        yaw = Math.toRadians(z.yBodyRot);
         if (angle == 0 && hold == 0) {
-            if (target != null) {
-                Vec3 d = target.position().subtract(z.position());
-                yaw = Math.atan2(-d.x, d.z);
-            } else {
-                yaw = Math.toRadians(z.getYRot());
-            }
             if (!z.isNoAi() && cooldown == 0 && target != null) {
                 if (z.distanceToSqr(target) < 3.6) {
                     slam = true;
@@ -272,7 +283,11 @@ final class DoorCombat {
         Vec3 axis = edge(z, angle).scale(-hingeSide(z));
         Vec3 start = hinge(z);
         if (hingeSide(z) > 0) start = start.subtract(axis);
-        float rotation = (float)Math.toDegrees(Math.atan2(-axis.z, axis.x));
+        // SOUTH door occupies local Z = 0..3/16. Center its thickness on the combat plane.
+        Vec3 normal = new Vec3(-axis.z, 0, axis.x);
+        updateHandles(level, z, start, axis);
+        start = start.subtract(normal.scale(3.0 / 32.0));
+        float rotation = (float)Math.toDegrees(Math.atan2(axis.z, axis.x));
         for (int i = 0; i < 2; i++) {
             Display.BlockDisplay panel = panels[i];
             boolean spawn = panel == null || panel.isRemoved();
@@ -293,17 +308,43 @@ final class DoorCombat {
         }
     }
 
-    private static void leave(EntityLeaveLevelEvent event) {
-        if (event.getEntity() instanceof Zombie z && event.getLevel() instanceof ServerLevel) clear(z);
+    // Interaction boxes are axis-aligned. Tile narrow strips along the rotating panel.
+    private void updateHandles(ServerLevel level, Zombie z, Vec3 start, Vec3 axis) {
+        for (int i = 0; i < handles.length; i++) {
+            Interaction handle = handles[i];
+            boolean spawn = handle == null || handle.isRemoved();
+            if (spawn) {
+                handle = new Interaction(EntityTypes.INTERACTION, level);
+                handle.addTag(PANEL);
+                InteractionAccess access = (InteractionAccess) handle;
+                access.mod00001$setWidth(0.26F);
+                access.mod00001$setHeight(2.0F);
+                OWNERS.put(handle, new WeakReference<>(z));
+                handles[i] = handle;
+            }
+            handle.setPos(start.add(axis.scale((i + 0.5) / handles.length)));
+            if (spawn && !level.addFreshEntity(handle)) handles[i] = null;
+        }
     }
 
-    private static void clear(Zombie z) {
+    private static void leave(EntityLeaveLevelEvent event) {
+        // Chunk tracking can stop while Minecraft is iterating the section's entities.
+        // Let detached helpers discard themselves on their next tick, even after reload.
+        if (event.getEntity() instanceof Zombie z && event.getLevel() instanceof ServerLevel) clear(z, false);
+    }
+
+    private static void clear(Zombie z, boolean discardNow) {
         DoorCombat c = ACTIVE.remove(z);
         if (c == null) return;
+        for (Interaction handle : c.handles) {
+            if (handle == null) continue;
+            OWNERS.remove(handle);
+            if (discardNow && !handle.isRemoved()) handle.discard();
+        }
         for (Display.BlockDisplay panel : c.panels) {
             if (panel != null) {
                 LIVE_PANELS.remove(panel);
-                if (!panel.isRemoved()) panel.discard();
+                if (discardNow && !panel.isRemoved()) panel.discard();
             }
         }
     }

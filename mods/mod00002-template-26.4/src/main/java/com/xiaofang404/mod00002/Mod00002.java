@@ -42,6 +42,8 @@ public class Mod00002 {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
     // Create a Deferred Register to hold Items which will all be registered under the "mod00002" namespace
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredItem<Item> DIE = ITEMS.registerItem("die",
+            com.xiaofang404.mod00002.dice.DieItem::new, properties -> properties.stacksTo(1));
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "mod00002" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 

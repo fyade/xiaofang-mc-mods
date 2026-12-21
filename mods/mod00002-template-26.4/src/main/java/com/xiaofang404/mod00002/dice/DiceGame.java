@@ -175,10 +175,10 @@ public final class DiceGame {
         pools.put(scene,new Pool(p.charges-cost,p.elapsed,p.discount,result));
     }
 
-    public Roll roll(RandomGenerator random) {
-        if (pool().pending != null) return pool().pending;
+    Roll settleRoll(int n) {
+        if (pool().pending != null || n < rules().min || n > rules().max)
+            throw new IllegalArgumentException("Invalid die result");
         if (fineTicks >= 0 || pool().charges == 0) throw new IllegalStateException();
-        int n = random.nextInt(rules().min, rules().max+1);
         Roll result = new Roll(++serial,n,Bet.NONE);
         pending(result,1);
         return result;
