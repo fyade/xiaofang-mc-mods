@@ -72,10 +72,11 @@ final class ChallengeHud {
             if (pool.pending()!=null) line+="  §e"+pool.pending().points()+" 点";
             if (game.fineTicks()==300) line+="  §a精细移动就绪";
             if (game.canDodge()) line+="  §a闪避就绪";
-            if (departing) line+="  §f/dice cancel 取消";
+            if (departing) line+="  §f[G] 取消出发";
+            else if (game.fineTicks()>=0) line+="  §b[G] 选相邻区块";
             else if (pool.pending()!=null && unclaimed) line+="  §b手持右键接手本轮点数";
-            else if (pool.pending()!=null) line+="  §b[G] 选方向出发"+(game.canBet()?" / 豪赌":"");
-            else if (!rolling) line+="  §7手持右键投掷  [G] 面板";
+            else if (pool.pending()!=null) line+="  §b[G] 选方向出发"+(game.canBet()?" / 更多操作 → 豪赌":"");
+            else if (!rolling) line+="  §7手持右键投掷  [G] 面板与说明书";
             player.sendSystemMessage(Component.literal(line),true);
         }
 

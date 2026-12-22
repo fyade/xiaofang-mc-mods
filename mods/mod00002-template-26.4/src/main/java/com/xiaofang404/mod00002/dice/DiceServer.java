@@ -53,6 +53,7 @@ public final class DiceServer {
     private final DiceGame game;
     private Chunk current;
     private UUID owner;
+    private static final int DEPARTURE_TICKS = 3 * 20;
     private int idle, countdown, clock;
     private Chunk target;
     private List<UUID> passengers = List.of();
@@ -204,7 +205,7 @@ public final class DiceServer {
             return 0;
         }
         challenge.team().forEach(DieItem::issue);
-        challenge.say("单区块挑战已开启，手持骰子右键投掷，按 G 打开面板");
+        challenge.say("单区块挑战已开启！按 G 打开「玩法说明书」，或手持骰子右键投掷。");
         return 1;
     }
 
@@ -304,7 +305,6 @@ public final class DiceServer {
     }
 
     private void announceRoll(ServerPlayer p, Roll r) {
-        if (current.dimension().equals(NETHER) && height==null) height=p.blockPosition().getY();
         if (progress.counted!=r.id()) {
             progress.counted=r.id();
             stats(p)[0]++;
@@ -544,15 +544,13 @@ public final class DiceServer {
             checked.add(next);
             progress.unsafe.remove(next);
         }
-        var options=sites(next,team.size());
+        var options=routeSites(next,team.size());
         if (options.isEmpty()) {
-            var alt=floorSites(level(),next,team.size(),p.blockPosition().getY(),96);
-            if (!alt.isEmpty()) return error(p,"原高度不可用，可先 /dice height "+alt.getFirst().getY()+" 后重新确认");
             if (game.fineTicks()<0) progress.unsafe.add(next);
             save();
             return error(p,"没有安全站位，请重选"+(progress.unsafe.size()>=3 || checked.size()>=16?"或输入 /dice rescue":""));
         }
-        say((previewOnly?"路线预览 ":"出发 ")+(dx<0?"西":"东")+Math.abs(dx)+" "+(dz<0?"北":"南")+Math.abs(dz)
+        say((previewOnly?"路线预览 ":"准备出发 ")+(dx<0?"西":"东")+Math.abs(dx)+" "+(dz<0?"北":"南")+Math.abs(dz)
                 +"，落点 Y="+options.getFirst().getY()+"，共 "+(Math.abs(dx)+Math.abs(dz))+" 区块"
                 +(game.scene()==Scene.OUTER?"，陆地消耗 "+landCost+" 点":""));
         if (previewOnly) {
@@ -562,14 +560,16 @@ public final class DiceServer {
             save();
             return 1;
         }
+        beginDeparture(next,team);
+        return 1;
+    }
+
+    private void beginDeparture(Chunk next, List<ServerPlayer> team) {
         idle = 0;
         passengers = ids(team);
         target = next;
-        countdown = team.size()>1 ? 60 : 0;
-        say((dx<0?"西":"东")+Math.abs(dx)+"，"+(dz<0?"北":"南")+Math.abs(dz)
-                +(countdown>0?"，3 秒后出发，/dice cancel 取消":""));
-        if (countdown==0) depart(team);
-        return 1;
+        countdown = DEPARTURE_TICKS;
+        say("3 秒后传送，按 G → 取消出发，或输入 /dice cancel");
     }
 
     private final Deque<Chunk> rescueQueue = new ArrayDeque<>();
@@ -590,11 +590,8 @@ public final class DiceServer {
                 if (seaSites(adjacent,players.size()).isEmpty()) return;
                 searching=false;
                 rafting=true;
-                target=adjacent;
-                passengers=ids(players);
-                countdown=players.size()>1?60:0;
                 say("没有安全站位，即将前往相邻临时平台");
-                if (countdown==0) depart(players);
+                beginDeparture(adjacent,players);
                 return;
             }
             searching=false;
@@ -620,11 +617,8 @@ public final class DiceServer {
         progress.rescueFound=candidate;
         save();
         searching=false;
-        target=candidate;
-        passengers=ids(players);
-        countdown=players.size()>1?60:0;
         say("找到安全地表，向东 "+(candidate.x()-current.x())+"，向南 "+(candidate.z()-current.z()));
-        if (countdown==0) depart(players);
+        beginDeparture(candidate,players);
     }
 
     private List<BlockPos> seaSites(Chunk dest,int count) {
@@ -719,17 +713,41 @@ public final class DiceServer {
     }
 
     private List<BlockPos> sites(Chunk destination, int count) {
+        return sites(destination,count,false);
+    }
+
+    // Preview and departure use the same policy. Keep recovery and dodging local.
+    private List<BlockPos> routeSites(Chunk destination, int count) {
+        return sites(destination,count,true);
+    }
+
+    private List<BlockPos> sites(Chunk destination, int count, boolean preferTop) {
         if (!allowed(destination) || count<1) return List.of();
         ServerLevel level = level(destination);
-        if (height!=null || level.dimension()==Level.NETHER)
+        if (!preferTop && (height!=null || level.dimension()==Level.NETHER))
             return floorSites(level,destination,count,height==null?64:height,4);
+        if (preferTop && height!=null) {
+            var selected = floorSites(level,destination,count,height,4);
+            if (!selected.isEmpty()) return selected;
+        }
+        if (level.dimension()==Level.NETHER) {
+            // The heightmap points above the bedrock roof. Search below it instead.
+            for (int y=125; y>level.getMinY(); y--) {
+                var layer = floorSites(level,destination,count,y,0);
+                if (!layer.isEmpty()) return layer;
+            }
+            return List.of();
+        }
         int x = destination.x()*16, z = destination.z()*16;
         Map<Integer,List<BlockPos>> layers = new HashMap<>();
+        List<BlockPos> best = List.of();
+        var surface = preferTop ? Heightmap.Types.MOTION_BLOCKING : Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
         for (int i=0;i<256;i++) {
             int bx=x+((i%16+8)%16), bz=z+((i/16+8)%16);
             BlockPos column = new BlockPos(bx,0,bz);
             if (!level.getWorldBorder().isWithinBounds(column)) continue;
-            BlockPos pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,column);
+            BlockPos pos = level.getHeightmapPos(surface,column);
+            if (!best.isEmpty() && pos.getY()<=best.getFirst().getY()) continue;
             BlockPos floor = pos.below();
             var state = level.getBlockState(floor);
             if (!state.isCollisionShapeFullBlock(level,floor) || state.is(Blocks.MAGMA_BLOCK)
@@ -737,9 +755,12 @@ public final class DiceServer {
             if (!awayFromClouds(level,pos)) continue;
             var layer = layers.computeIfAbsent(pos.getY(), k -> new ArrayList<>());
             layer.add(pos);
-            if (layer.size()==count) return layer;
+            if (layer.size()==count) {
+                if (!preferTop) return layer;
+                best = layer;
+            }
         }
-        return List.of();
+        return best;
     }
 
     private void teleport(ServerPlayer p, BlockPos pos) {
@@ -757,7 +778,7 @@ public final class DiceServer {
             say("队伍状态改变，请重新出发");
             return;
         }
-        var positions = rescue ? seaSites(next,team.size()) : sites(next,team.size());
+        var positions = rescue ? seaSites(next,team.size()) : routeSites(next,team.size());
         if (positions.isEmpty()) {
             say("落点失效，保留点数");
             return;
@@ -816,11 +837,11 @@ public final class DiceServer {
         }
         if (reward.event()==Event.CHOICE) {
             progress.challenge=-1;
-            say("选择面包 /dice food 或限时生存换一次投掷 /dice defend");
+            say("按 G → 更多操作，领取面包 /dice food 或接受生存挑战 /dice defend");
         }
         if (reward.event()==Event.CHALLENGE) {
             progress.challenge=600;
-            say("在此生存30秒换一次投掷，/dice skip 放弃");
+            say("在此生存30秒换一次投掷，按 G → 更多操作 → 放弃事件，或用 /dice skip 放弃");
         }
         if (reward.fortressHint()) hint();
         resetRound();
@@ -854,13 +875,15 @@ public final class DiceServer {
                 if (leader!=null && transition!=null && transfer(dest,portalY)) {
                     for (var member:players) member.setPortalCooldown();
                     transition.postTeleportTransition().onTransition(leader);
-                    say("全队过门完成"+(onPlatform()?"，按 G 选择登陆主岛":""));
+                    say("全队过门完成"+(onPlatform()?"，按 G → 更多操作 → 登陆主岛":""));
                 } else say("目的地失效，取消过门");
             }
         }
         if (dodgeRetry>0 && --dodgeRetry==0 && game.scene()==Scene.ISLAND && !game.defeated()) {
             if (!evade()) say("仍无安全邻区，请尽快离开危险位置");
         }
+        // A route prepared below gets a full first tick on the HUD.
+        if (target!=null) countdown--;
         boolean hadLoad=loading!=null;
         if (hadLoad) tickLoad();
         else if (scanning && owner!=null) scanTick();
@@ -884,7 +907,7 @@ public final class DiceServer {
         game.tick();
         tickThrow(players);
         clock++;
-        if (target != null && (!ids(players).equals(passengers) || --countdown<=0)) depart(players);
+        if (target != null && (!ids(players).equals(passengers) || countdown<=0)) depart(players);
         if (!settleArrivals(players)) return;
         for (ServerPlayer p : players) {
             if (!p.isAlive()) continue;
@@ -1132,7 +1155,7 @@ public final class DiceServer {
     private void updateHud(ServerPlayer p) {
         var view = hud.begin(p,current);
         if (portalDestination!=null) view.timer("全队过门",portalTicks,60);
-        if (target!=null) view.timer("全队出发",countdown,60);
+        if (target!=null) view.timer("传送倒计时",countdown,DEPARTURE_TICKS);
         view.timer("生存挑战",progress.challenge,600);
         view.timer("保护",protection.getOrDefault(p.getUUID(),0),100);
         view.timer("闪避复查",dodgeRetry,59);
