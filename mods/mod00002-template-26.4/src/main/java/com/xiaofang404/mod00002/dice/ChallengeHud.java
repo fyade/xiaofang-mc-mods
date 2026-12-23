@@ -2,6 +2,11 @@ package com.xiaofang404.mod00002.dice;
 
 import java.util.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.numbers.BlankFormat;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,10 +17,30 @@ import net.minecraft.world.level.border.WorldBorder;
 /** Each client sees its own border and timers. Never resize the saved world border. */
 final class ChallengeHud {
     private final Map<UUID, View> views = new HashMap<>();
+    // Send a private objective only. Never register it on the world's scoreboard.
+    private static final Objective RECOVERY = new Scoreboard().addObjective("mod00002_roll",
+            ObjectiveCriteria.DUMMY, Component.literal("§6§l全队投掷恢复"),
+            ObjectiveCriteria.RenderType.INTEGER, false, BlankFormat.INSTANCE);
+
+    static String seconds(int ticks) {
+        return java.math.BigDecimal.valueOf(ticks * 5L, 2).stripTrailingZeros().toPlainString() + "秒";
+    }
 
     static void title(ServerPlayer player, String message) {
-        player.connection.send(new ClientboundSetTitlesAnimationPacket(3, 28, 8));
+        title(player, message, 28, 8);
+    }
+
+    static void departureTitle(ServerPlayer player, int seconds) {
+        title(player, "§6传送倒计时 §e§l" + seconds, 14, 3);
+    }
+
+    private static void title(ServerPlayer player, String message, int stay, int fadeOut) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(3, stay, fadeOut));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(message)));
+    }
+
+    static void clearTitle(ServerPlayer player) {
+        player.connection.send(new ClientboundClearTitlesPacket(true));
     }
 
     void prune(List<ServerPlayer> team) {
@@ -32,6 +57,7 @@ final class ChallengeHud {
     void remove(ServerPlayer player) {
         View view = views.remove(player.getUUID());
         if (view == null) return;
+        view.hideRecovery();
         view.bars.values().forEach(ServerBossEvent::removeAllPlayers);
         player.connection.send(new ClientboundInitializeBorderPacket(player.level().getWorldBorder()));
     }
@@ -55,6 +81,61 @@ final class ChallengeHud {
         private DiceGame.Chunk chunk;
         private final Map<String, ServerBossEvent> bars = new HashMap<>();
         private final Set<String> visible = new HashSet<>();
+        private List<String> rows = List.of();
+
+        private void hideRecovery() {
+            if (rows.isEmpty()) return;
+            player.connection.send(new ClientboundSetObjectivePacket(RECOVERY, ClientboundSetObjectivePacket.METHOD_REMOVE));
+            rows = List.of();
+        }
+
+        void recovery(DiceGame game, int stones, int challenge, List<String> notices) {
+            var pool = game.pool();
+            var rules = game.rules();
+            var board = player.level().getScoreboard();
+            if (board.getDisplayObjective(DisplaySlot.SIDEBAR) != null || board.getObjective(RECOVERY.getName()) != null) {
+                hideRecovery();
+                return;
+            }
+            var lines = new ArrayList<String>();
+            if (game.fineTicks() >= 0) lines.add("§7精细模式 · 普通恢复暂停");
+            else if (pool.charges() == rules.capacity()) {
+                if (!notices.isEmpty() || challenge > 0) lines.add("§a次数已满 · 计时暂停");
+            } else {
+                lines.add("§f" + pool.charges() + "/" + rules.capacity() + "  §e" +
+                        (pool.remaining(rules) + 19) / 20 + "秒后 +1次");
+                if (game.scene() == DiceGame.Scene.NORMAL) {
+                    int limit = rules.ticks() / 2;
+                    lines.add("§b已减 " + seconds(pool.discount()) + " / " + seconds(limit));
+                    if (pool.discount() >= limit) lines.add("§7本次减免已达上限");
+                    else for (var action : DiceGame.Action.values()) {
+                        String count = action == DiceGame.Action.TEN_STONES ? " " + stones + "/10" : "";
+                        int available = Math.min(limit - pool.discount(), pool.remaining(rules));
+                        lines.add("§f" + action.label + count + "  §a−" + seconds(Math.min(action.ticks, available)));
+                    }
+                } else if (game.scene() == DiceGame.Scene.ISLAND && !game.defeated()) {
+                    lines.add("§f摧毁末地水晶  §a+1次");
+                }
+            }
+            if (challenge > 0) lines.add("§e留在本区块生存 " + (challenge + 19) / 20 + "秒 §a+1次");
+            for (String notice : notices) lines.add("§a" + notice);
+            if (lines.isEmpty()) {
+                hideRecovery();
+                return;
+            }
+            if (rows.isEmpty()) {
+                player.connection.send(new ClientboundSetObjectivePacket(RECOVERY, ClientboundSetObjectivePacket.METHOD_ADD));
+                player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, RECOVERY));
+            }
+            for (int i = 0; i < lines.size(); i++) {
+                if (i < rows.size() && rows.get(i).equals(lines.get(i))) continue;
+                player.connection.send(new ClientboundSetScorePacket("m2_roll_" + i, RECOVERY.getName(),
+                        15 - i, Optional.of(Component.literal(lines.get(i))), Optional.empty()));
+            }
+            for (int i = lines.size(); i < rows.size(); i++)
+                player.connection.send(new ClientboundResetScorePacket("m2_roll_" + i, RECOVERY.getName()));
+            rows = lines;
+        }
 
         View(ServerPlayer player) {
             this.player = player;
@@ -65,7 +146,7 @@ final class ChallengeHud {
             var rules = game.rules();
             if (game.fineTicks()>=0) timer("精细移动",300-game.fineTicks(),300);
             else if (pool.charges()<rules.capacity())
-                timer("投掷恢复",rules.ticks()-pool.elapsed()-pool.discount(),rules.ticks());
+                timer("投掷恢复",pool.remaining(rules),rules.ticks());
             if (clock%10!=0) return;
             String line = "§6骰子 §f"+pool.charges()+"/"+rules.capacity();
             if (rolling) line+="  §e滚动中…";

@@ -55,6 +55,13 @@ public final class DiceServer {
     private UUID owner;
     private static final int DEPARTURE_TICKS = 3 * 20;
     private int idle, countdown, clock;
+    private record RecoveryNotice(Scene scene, int until, String message) {}
+    private final Deque<RecoveryNotice> recoveryNotices = new ArrayDeque<>();
+
+    private void reportRecovery(String message) {
+        if (recoveryNotices.size() >= 3) recoveryNotices.removeFirst();
+        recoveryNotices.addLast(new RecoveryNotice(game.scene(), clock + 100, message));
+    }
     private Chunk target;
     private List<UUID> passengers = List.of();
     private final Set<Chunk> checked = new HashSet<>();
@@ -370,7 +377,7 @@ public final class DiceServer {
             if (progress.arbitration && progress.cancellations>=2 && !server.isSingleplayerOwner(p.nameAndId())
                     && team().stream().anyMatch(t->server.isSingleplayerOwner(t.nameAndId()))) return error(p,"由房主仲裁");
             progress.cancellations++;
-            target = null;
+            endCountdown();
             rafting = false;
             say("已取消，保留点数");
             return 1;
@@ -544,14 +551,15 @@ public final class DiceServer {
             checked.add(next);
             progress.unsafe.remove(next);
         }
-        var options=routeSites(next,team.size());
+        var landing=routeSites(next,team.size());
+        var options=landing.positions();
         if (options.isEmpty()) {
             if (game.fineTicks()<0) progress.unsafe.add(next);
             save();
             return error(p,"没有安全站位，请重选"+(progress.unsafe.size()>=3 || checked.size()>=16?"或输入 /dice rescue":""));
         }
         say((previewOnly?"路线预览 ":"准备出发 ")+(dx<0?"西":"东")+Math.abs(dx)+" "+(dz<0?"北":"南")+Math.abs(dz)
-                +"，落点 Y="+options.getFirst().getY()+"，共 "+(Math.abs(dx)+Math.abs(dz))+" 区块"
+                +(landing.platform()?"，海面临时浮台":"")+"，落点 Y="+options.getFirst().getY()+"，共 "+(Math.abs(dx)+Math.abs(dz))+" 区块"
                 +(game.scene()==Scene.OUTER?"，陆地消耗 "+landCost+" 点":""));
         if (previewOnly) {
             cursor.put(p.getUUID(),new int[]{dx,dz});
@@ -569,7 +577,21 @@ public final class DiceServer {
         passengers = ids(team);
         target = next;
         countdown = DEPARTURE_TICKS;
+        showCountdown(team);
         say("3 秒后传送，按 G → 取消出发，或输入 /dice cancel");
+    }
+
+    private void showCountdown(List<ServerPlayer> team) {
+        for (var player : team) ChallengeHud.departureTitle(player, countdown / 20);
+    }
+
+    private void endCountdown() {
+        if (target == null) return;
+        target = null;
+        for (var id : passengers) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null) ChallengeHud.clearTitle(player);
+        }
     }
 
     private final Deque<Chunk> rescueQueue = new ArrayDeque<>();
@@ -652,7 +674,7 @@ public final class DiceServer {
             if (!level.getWorldBorder().isWithinBounds(floor)
                     || !level.getBlockState(floor.below()).is(Blocks.WATER)
                     || !level.isEmptyBlock(floor) || !level.isEmptyBlock(floor.above())
-                    || !level.isEmptyBlock(floor.above(2))) continue;
+                    || !level.isEmptyBlock(floor.above(2)) || !awayFromClouds(level,floor.above())) continue;
             spots.add(floor.above());
             if (spots.size()==count) return spots;
         }
@@ -717,8 +739,13 @@ public final class DiceServer {
     }
 
     // Preview and departure use the same policy. Keep recovery and dodging local.
-    private List<BlockPos> routeSites(Chunk destination, int count) {
-        return sites(destination,count,true);
+    private record Landing(List<BlockPos> positions, boolean platform) {}
+
+    private Landing routeSites(Chunk destination, int count) {
+        var solid=sites(destination,count,true);
+        if (solid.isEmpty() && count>0 && destination.dimension().equals("minecraft:overworld") && allowed(destination))
+            return new Landing(seaSites(destination,count),true);
+        return new Landing(solid,false);
     }
 
     private List<BlockPos> sites(Chunk destination, int count, boolean preferTop) {
@@ -771,14 +798,15 @@ public final class DiceServer {
 
     private void depart(List<ServerPlayer> team) {
         Chunk next = target;
-        target = null;
+        endCountdown();
         boolean rescue=rafting;
         rafting=false;
         if (!ids(team).equals(passengers) || team.stream().anyMatch(p -> !p.isAlive() || p.level()!=level())) {
             say("队伍状态改变，请重新出发");
             return;
         }
-        var positions = rescue ? seaSites(next,team.size()) : routeSites(next,team.size());
+        var landing = rescue ? new Landing(seaSites(next,team.size()),true) : routeSites(next,team.size());
+        var positions = landing.positions();
         if (positions.isEmpty()) {
             say("落点失效，保留点数");
             return;
@@ -792,16 +820,10 @@ public final class DiceServer {
             return;
         }
         List<Long> placed=new ArrayList<>();
-        if (rescue) {
-            for (BlockPos pos : positions) {
-                if (!level().setBlockAndUpdate(pos.below(),Blocks.BARRIER.defaultBlockState())) {
-                    for (long packed : placed) level().removeBlock(BlockPos.of(packed),false);
-                    progress.movingFrom=progress.movingTo=null;
-                    say("浮台搭建失败，保留点数");
-                    return;
-                }
-                placed.add(pos.below().asLong());
-            }
+        if (landing.platform() && !buildPlatform(level(),positions,placed)) {
+            progress.movingFrom=progress.movingTo=null;
+            say("浮台搭建失败，保留点数");
+            return;
         }
         var oldPositions=team.stream().map(ServerPlayer::blockPosition).toList();
         for (int i=0;i<team.size();i++) {
@@ -830,7 +852,10 @@ public final class DiceServer {
         Reward reward = game.finish(game.pool().pending(),next,rescue,RANDOM);
         ServerPlayer recipient = team.getFirst();
         if (reward.logs()>0) give(recipient,new ItemStack(Items.OAK_LOG,reward.logs()));
-        if (reward.bonusCharge()) say("开局补偿一次投掷");
+        if (reward.bonusCharge()) {
+            reportRecovery("开局补偿 +1次");
+            say("开局补偿一次投掷");
+        }
         if (reward.event()==Event.SUPPLY) {
             give(recipient,new ItemStack(Items.BREAD,3));
             say("发现补给，获得面包 ×3");
@@ -883,7 +908,7 @@ public final class DiceServer {
             if (!evade()) say("仍无安全邻区，请尽快离开危险位置");
         }
         // A route prepared below gets a full first tick on the HUD.
-        if (target!=null) countdown--;
+        if (target!=null && --countdown>0 && countdown%20==0) showCountdown(players);
         boolean hadLoad=loading!=null;
         if (hadLoad) tickLoad();
         else if (scanning && owner!=null) scanTick();
@@ -893,7 +918,9 @@ public final class DiceServer {
             interrupt();
         }
         if (progress.challenge>0 && --progress.challenge==0) {
-            say(game.eventCharge()?"挑战成功，恢复一次投掷":"挑战成功，投掷次数已满");
+            boolean granted = game.eventCharge();
+            reportRecovery(granted ? "生存挑战 +1次" : "生存挑战完成 · 次数已满");
+            say(granted?"挑战成功，恢复一次投掷":"挑战成功，投掷次数已满");
             save();
         }
         protection.replaceAll((id,t)->t-1);
@@ -904,9 +931,13 @@ public final class DiceServer {
         }
         if (searching && !hadLoad && loading==null) search(players);
         if (players.isEmpty()) return;
+        int beforeTick = game.pool().charges();
         game.tick();
+        if (game.pool().charges() > beforeTick) reportRecovery("计时结束 +1次");
         tickThrow(players);
         clock++;
+        while (!recoveryNotices.isEmpty() && recoveryNotices.getFirst().until() <= clock)
+            recoveryNotices.removeFirst();
         if (target != null && (!ids(players).equals(passengers) || countdown<=0)) depart(players);
         if (!settleArrivals(players)) return;
         for (ServerPlayer p : players) {
@@ -1084,7 +1115,7 @@ public final class DiceServer {
         portalTransition=null;
         portalDestination=null;
         owner=null;
-        target=null;
+        endCountdown();
         rafting=searching=scanning=false;
         rescueQueue.clear();
     }
@@ -1154,8 +1185,9 @@ public final class DiceServer {
     }
     private void updateHud(ServerPlayer p) {
         var view = hud.begin(p,current);
+        if (clock % 5 == 0) view.recovery(game, progress.stones, progress.challenge,
+                recoveryNotices.stream().filter(n -> n.scene() == game.scene()).map(RecoveryNotice::message).toList());
         if (portalDestination!=null) view.timer("全队过门",portalTicks,60);
-        if (target!=null) view.timer("传送倒计时",countdown,DEPARTURE_TICKS);
         view.timer("生存挑战",progress.challenge,600);
         view.timer("保护",protection.getOrDefault(p.getUUID(),0),100);
         view.timer("闪避复查",dodgeRetry,59);
@@ -1463,8 +1495,11 @@ public final class DiceServer {
     @SubscribeEvent
     public static void crystal(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e) {
         if (active!=null && e.getLevel()==active.level() && e.getEntity() instanceof EndCrystal crystal
-                && crystal.getRemovalReason()==net.minecraft.world.entity.Entity.RemovalReason.KILLED)
+                && crystal.getRemovalReason()==net.minecraft.world.entity.Entity.RemovalReason.KILLED) {
+            int before = active.game.pool().charges();
             active.game.crystalDestroyed();
+            if (active.game.pool().charges() > before) active.reportRecovery("摧毁末地水晶 +1次");
+        }
     }
     @SubscribeEvent
     public static void advancement(net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) {
@@ -1527,7 +1562,10 @@ public final class DiceServer {
         Pool before=game.pool();
         game.action(action,id);
         Pool after=game.pool();
-        stats(p)[5]+=Math.max(0,after.charges()>before.charges()
-                ?game.rules().ticks()-before.elapsed()-before.discount():after.discount()-before.discount())/20;
+        boolean granted = after.charges() > before.charges();
+        int saved = granted ? before.remaining(game.rules()) : after.discount() - before.discount();
+        if (saved <= 0) return;
+        stats(p)[5] += saved / 20;
+        reportRecovery(action.label + " −" + ChallengeHud.seconds(saved) + (granted ? " · +1次" : ""));
     }
 }

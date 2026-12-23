@@ -19,9 +19,11 @@ public final class DiceGame {
     public enum Bet { NONE, WON, LOST }
     public enum Event { NONE, SUPPLY, CHALLENGE, CHOICE }
     public enum Action {
-        TEN_STONES(5), TREE(10), HOSTILE(10), ENDERMAN(20), BIOME(30), ADVANCEMENT(60);
+        TEN_STONES("挖天然石头",5), TREE("砍完天然树",10), HOSTILE("击杀其他敌怪",10),
+        ENDERMAN("击杀末影人",20), BIOME("发现新群系",30), ADVANCEMENT("获得新进度",60);
+        final String label;
         final int ticks;
-        Action(int seconds) { ticks = seconds * 20; }
+        Action(String label, int seconds) { this.label = label; ticks = seconds * 20; }
     }
     public record Rules(int min, int max, int ticks, int capacity) {}
     public record Chunk(String dimension, int x, int z) {
@@ -41,7 +43,9 @@ public final class DiceGame {
         }
     }
     public record Reward(Event event, int logs, boolean bonusCharge, boolean fortressHint) {}
-    public record Pool(int charges, int elapsed, int discount, Roll pending) {}
+    public record Pool(int charges, int elapsed, int discount, Roll pending) {
+        int remaining(Rules rules) { return rules.ticks - elapsed - discount; }
+    }
     public record Save(Stage stage, Scene scene, Map<Scene,Pool> pools, long serial,
                        int moves, int betLock, boolean skip, boolean wood, boolean supplies,
                        int netherVisits, Set<Chunk> visited, Set<String> discoveries,
@@ -124,7 +128,7 @@ public final class DiceGame {
 
     private void advance(int ticks, int discount) {
         Pool p = pool();
-        if (p.elapsed + ticks + p.discount + discount >= rules().ticks) {
+        if (ticks + discount >= p.remaining(rules())) {
             grant();
         } else {
             pools.put(scene,new Pool(p.charges,p.elapsed+ticks,p.discount+discount,p.pending));
