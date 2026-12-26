@@ -1,0 +1,728 @@
+# 放在游戏或服务器的 config/mod00003-synced.toml。
+# 世界目录下的 syncedconfig/mod00003-synced.toml 优先。
+[safety]
+# 调整自己触发的爆炸。0.0 表示免疫，1.0 表示原强度。
+selfDamageMultiplier = 0.25
+selfKnockbackMultiplier = 0.0
+
+# 基础威力 × 动能倍率 × 相对动能，结果不超过 maxPower。
+# 三者均为非负数。采集工具按额外方块数计，最多扩挖 3×3。
+[items.arrow]
+basePower = 4.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.spectral_arrow]
+basePower = 4.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.tipped_arrow]
+basePower = 4.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.trident]
+basePower = 4.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.bow]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.crossbow]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.snowball]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.egg]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.brown_egg]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.blue_egg]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.ender_pearl]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.experience_bottle]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.splash_potion]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.lingering_potion]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.mace]
+basePower = 5.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.shield]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.fishing_rod]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.shears]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.wooden_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.wooden_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.wooden_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.wooden_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.wooden_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.wooden_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.stone_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.stone_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.stone_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.stone_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.stone_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.stone_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.copper_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.copper_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.copper_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.iron_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.iron_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.iron_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.golden_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.golden_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.golden_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.diamond_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.diamond_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.diamond_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.netherite_sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_pickaxe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.netherite_shovel]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.netherite_hoe]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[items.elytra]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.turtle_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.leather_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.leather_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.leather_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.leather_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chainmail_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chainmail_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chainmail_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chainmail_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.copper_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.iron_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.diamond_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_helmet]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_chestplate]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_leggings]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.netherite_boots]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.potion]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.apple]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.baked_potato]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.beef]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.beetroot]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.beetroot_soup]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.bread]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.carrot]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chicken]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.chorus_fruit]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cod]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_beef]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_chicken]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_cod]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_mutton]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_porkchop]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_rabbit]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cooked_salmon]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.cookie]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.dried_kelp]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.enchanted_golden_apple]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.glow_berries]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_apple]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.golden_carrot]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.melon_slice]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.mushroom_stew]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.mutton]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.poisonous_potato]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.porkchop]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.potato]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.pufferfish]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.pumpkin_pie]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.rabbit]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.rabbit_stew]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.rotten_flesh]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.salmon]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.spider_eye]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.suspicious_stew]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.sweet_berries]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[items.tropical_fish]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+# 通过标签扩展且没有独立配置的物品使用以下分类默认值。
+[fallback.sword]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.axe]
+basePower = 3.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.smash]
+basePower = 5.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.spear]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.warhead]
+basePower = 4.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.launcher]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.throwable]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.shield]
+basePower = 2.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.armor]
+basePower = 1.5
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.meal]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.fishing]
+basePower = 2.0
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[fallback.mining]
+basePower = 8.0
+kineticMultiplier = 1.0
+maxPower = 8.0
+
+[fallback.universal]
+basePower = 1.25
+kineticMultiplier = 1.0
+maxPower = 12.0
+
+[extra]
+# 清单外的物品可独立配置，如 ["minecraft:stick,2,1,5", "minecraft:dirt,1,0.5,3"]
+items = []
